@@ -99,15 +99,82 @@ function parseDriveLink(input) {
 }
 
 // ---------------------------------------------------------------- auth
-async function signIn(t, remember) {
+// The GitHub token is stored in the repo as admin-key.json, encrypted with
+// AES-GCM using a key derived from the admin password (PBKDF2-SHA256).
+// Signing in = decrypting it with the password. The password itself is
+// never stored anywhere.
+const KEY_PATH = "admin-key.json";
+const ITERATIONS = 600000;
+
+const bytesToB64 = (bytes) => { let s = ""; bytes.forEach((b) => (s += String.fromCharCode(b))); return btoa(s); };
+const b64ToBytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+
+async function deriveKey(password, salt, iterations) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]
+  );
+}
+
+async function lockToken(t, password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(password, salt, ITERATIONS);
+  const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(t));
+  return {
+    v: 1, kdf: "PBKDF2-SHA256", iterations: ITERATIONS,
+    salt: bytesToB64(salt), iv: bytesToB64(iv), data: bytesToB64(new Uint8Array(data)),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+async function unlockToken(blob, password) {
+  const key = await deriveKey(password, b64ToBytes(blob.salt), blob.iterations);
+  try {
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64ToBytes(blob.iv) }, key, b64ToBytes(blob.data));
+    return new TextDecoder().decode(plain);
+  } catch {
+    throw new Error("Wrong password.");
+  }
+}
+
+// Fresh copy from GitHub first (public repo, no token needed), then the copy served with the site.
+async function fetchLockedKey() {
+  try {
+    const r = await fetch(`${API}/contents/${KEY_PATH}?ref=${BRANCH}`, { headers: { Accept: "application/vnd.github+json" }, cache: "no-store" });
+    if (r.ok) return JSON.parse(b64decode((await r.json()).content));
+  } catch {}
+  try {
+    const r = await fetch(KEY_PATH, { cache: "no-store" });
+    if (r.ok) return await r.json();
+  } catch {}
+  return null;
+}
+
+async function checkToken(t) {
   token = t;
   const repo = await gh("");
   if (!repo.permissions || !repo.permissions.push) {
     throw new Error("This token can't write to the Portfolio repo. Give it Contents: Read and write.");
   }
-  (remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, t);
   return repo;
 }
+
+const showPane = (name) => {
+  $("#passwordPane").classList.toggle("hidden", name !== "password");
+  $("#setupPane").classList.toggle("hidden", name !== "setup");
+  $(name === "setup" ? "#setupPassword" : "#passwordInput").focus();
+};
+$("#showSetup").addEventListener("click", () => showPane("setup"));
+$("#showLogin").addEventListener("click", () => showPane("password"));
+
+$$("[data-eye]").forEach((b) =>
+  b.addEventListener("click", () => {
+    const i = document.getElementById(b.dataset.eye);
+    i.type = i.type === "password" ? "text" : "password";
+  })
+);
 
 function signOut() {
   sessionStorage.removeItem(TOKEN_KEY);
@@ -115,32 +182,85 @@ function signOut() {
   token = "";
   $("#appView").classList.add("hidden");
   $("#loginView").classList.remove("hidden");
-  $("#tokenInput").value = "";
+  $("#passwordInput").value = "";
+  showPane("password");
 }
 
-$("#toggleToken").addEventListener("click", () => {
-  const i = $("#tokenInput");
-  i.type = i.type === "password" ? "text" : "password";
-});
+const busy = (btn, on, label) => { btn.classList.toggle("loading", on); btn.textContent = label; };
+const noCrypto = () => !(window.crypto && crypto.subtle);
+const CRYPTO_MSG = "Open the admin panel over https:// or http://127.0.0.1 so the browser allows encryption.";
 
 $("#loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const btn = $("#loginBtn");
-  $("#loginError").textContent = "";
-  btn.classList.add("loading");
-  btn.textContent = "Checking…";
+  const errEl = $("#loginError");
+  errEl.textContent = "";
+  if (noCrypto()) { errEl.textContent = CRYPTO_MSG; return; }
+  busy(btn, true, "Checking…");
   try {
-    const repo = await signIn($("#tokenInput").value.trim(), $("#rememberMe").checked);
+    const blob = await fetchLockedKey();
+    if (!blob) {
+      showPane("setup");
+      $("#setupError").textContent = "Admin access isn't set up yet. Do the one-time setup below.";
+      return;
+    }
+    const t = await unlockToken(blob, $("#passwordInput").value);
+    let repo;
+    try {
+      repo = await checkToken(t);
+    } catch (err) {
+      if (err.status === 401) throw new Error("Password is right, but the saved GitHub token has expired. Use “reset access” below with a new token.");
+      throw err;
+    }
+    ($("#rememberMe").checked ? localStorage : sessionStorage).setItem(TOKEN_KEY, t);
     await openDashboard(repo);
   } catch (err) {
     token = "";
-    $("#loginError").textContent =
-      err.status === 401 ? "Token not accepted. Check that you copied it fully and it hasn't expired."
-      : err.status === 404 ? "Token can't see ANUUU-23/Portfolio. Select that repo when creating the token."
-      : err.message;
+    errEl.textContent = err.message;
   } finally {
-    btn.classList.remove("loading");
-    btn.textContent = "Sign in";
+    busy(btn, false, "Sign in");
+  }
+});
+
+$("#setupForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = $("#setupBtn");
+  const errEl = $("#setupError");
+  errEl.textContent = "";
+  const pw = $("#setupPassword").value;
+  if (pw !== $("#setupPassword2").value) { errEl.textContent = "The two passwords don't match."; return; }
+  if (noCrypto()) { errEl.textContent = CRYPTO_MSG; return; }
+  busy(btn, true, "Setting up…");
+  try {
+    let repo;
+    try {
+      repo = await checkToken($("#tokenInput").value.trim());
+    } catch (err) {
+      if (err.status === 401) throw new Error("GitHub didn't accept that token. Check that you copied it fully.");
+      if (err.status === 404) throw new Error("That token can't see ANUUU-23/Portfolio. Select that repo when creating it.");
+      throw err;
+    }
+    const blob = await lockToken(token, pw);
+    let sha;
+    try { sha = (await gh(`/contents/${KEY_PATH}?ref=${BRANCH}`)).sha; } catch (err) { if (err.status !== 404) throw err; }
+    await gh(`/contents/${KEY_PATH}`, {
+      method: "PUT",
+      body: JSON.stringify({
+        message: "Set up admin access (password-locked key)",
+        content: b64encode(JSON.stringify(blob, null, 2) + "\n"),
+        branch: BRANCH,
+        ...(sha ? { sha } : {}),
+      }),
+    });
+    sessionStorage.setItem(TOKEN_KEY, token);
+    $("#setupForm").reset();
+    await openDashboard(repo);
+    toast("✓ Admin access set up. From now on, sign in with just your password.");
+  } catch (err) {
+    token = "";
+    errEl.textContent = err.message;
+  } finally {
+    busy(btn, false, "Save & set up");
   }
 });
 
@@ -324,8 +444,7 @@ $$(".side-nav a").forEach((a) =>
 (async () => {
   if (!token) return;
   try {
-    const repo = await signIn(token, !!localStorage.getItem(TOKEN_KEY));
-    await openDashboard(repo);
+    await openDashboard(await checkToken(token));
   } catch {
     signOut();
   }

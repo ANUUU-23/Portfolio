@@ -66,7 +66,9 @@ input:focus { border-color: var(--border-hi); }
 .help { margin-top: 1.3rem; font-size: 0.86rem; color: var(--muted); border-top: 1px solid var(--border); padding-top: 1rem; }
 .help summary { cursor: pointer; color: var(--text); font-weight: 600; }
 .help ol { padding-left: 1.2rem; margin-top: 0.6rem; display: grid; gap: 0.3rem; }
-.back { display: inline-block; margin-top: 1.2rem; font-size: 0.86rem; color: var(--muted); }
+.link-btn { background: none; border: 0; color: var(--cyan); font: 500 0.86rem "Inter", sans-serif; cursor: pointer; margin-top: 1rem; padding: 0; }
+.link-btn:hover { text-decoration: underline; }
+.back { display: block; width: fit-content; margin-top: 1.2rem; font-size: 0.86rem; color: var(--muted); }
 
 /* App layout */
 .app { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
