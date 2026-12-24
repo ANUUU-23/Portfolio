@@ -8,9 +8,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 $("#year").textContent = new Date().getFullYear();
 
 // ===================== Admin entry: double-click the logo =====================
-$("#logo").addEventListener("dblclick", (e) => {
+// The second click of a double-click has e.detail === 2. If the browser blocks
+// the new tab, open the admin panel in this tab instead.
+$("#logo").addEventListener("click", (e) => {
+  if (e.detail < 2) return; // single click: normal scroll to top
   e.preventDefault();
-  window.open("admin.html", "_blank");
+  const win = window.open("admin.html", "_blank");
+  if (!win) window.location.href = "admin.html";
 });
 
 // ===================== CV link from config.json (managed in admin panel) =====================
