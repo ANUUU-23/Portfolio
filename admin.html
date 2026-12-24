@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Admin | Anusree.qa</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="admin.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230b1220'/><text x='50' y='66' font-size='46' font-family='monospace' font-weight='700' text-anchor='middle' fill='%2334d399'>AA</text></svg>" />
+</head>
+<body>
+
+  <!-- ===================== LOGIN ===================== -->
+  <section class="login" id="loginView">
+    <div class="login-card">
+      <div class="logo big"><span class="lb">&lt;</span>Anusree<span class="ld">.</span>qa<span class="lb">/&gt;</span></div>
+      <h1>Admin panel</h1>
+      <p class="muted">Sign in with a GitHub access token for the <span class="mono">Portfolio</span> repo. Changes you make here are saved to GitHub and go live on your site.</p>
+
+      <form id="loginForm" autocomplete="off">
+        <label for="tokenInput">GitHub access token</label>
+        <div class="input-wrap">
+          <input type="password" id="tokenInput" placeholder="github_pat_…" spellcheck="false" required />
+          <button type="button" class="eye" id="toggleToken" aria-label="Show token">👁</button>
+        </div>
+        <label class="check"><input type="checkbox" id="rememberMe" /> Keep me signed in on this device</label>
+        <p class="form-error" id="loginError"></p>
+        <button class="btn btn-primary full" type="submit" id="loginBtn">Sign in</button>
+      </form>
+
+      <details class="help">
+        <summary>How do I get a token?</summary>
+        <ol>
+          <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → New fine-grained token</a>.</li>
+          <li>Name it <span class="mono">portfolio-admin</span> and pick an expiry date.</li>
+          <li>Repository access: <b>Only select repositories</b> → <span class="mono">ANUUU-23/Portfolio</span>.</li>
+          <li>Permissions → Repository → <b>Contents: Read and write</b>.</li>
+          <li>Generate it, copy it and paste it above. Don't share it with anyone.</li>
+        </ol>
+      </details>
+      <a class="back" href="index.html">← Back to portfolio</a>
+    </div>
+  </section>
+
+  <!-- ===================== DASHBOARD ===================== -->
+  <div class="app hidden" id="appView">
+    <aside class="sidebar" id="sidebar">
+      <div class="logo"><span class="lb">&lt;</span>Anusree<span class="ld">.</span>qa<span class="lb">/&gt;</span></div>
+      <span class="admin-tag">ADMIN</span>
+      <nav class="side-nav">
+        <a href="#overview" class="active">📊 <span>Dashboard</span></a>
+        <a href="#cv">📄 <span>CV</span></a>
+        <a href="#activity">🕒 <span>Activity</span></a>
+      </nav>
+      <div class="side-bottom">
+        <a href="index.html" target="_blank" class="side-link">↗ View portfolio</a>
+        <a href="https://github.com/ANUUU-23/Portfolio" target="_blank" rel="noopener" class="side-link">↗ GitHub repo</a>
+        <button class="side-link logout" id="logoutBtn">⎋ Sign out</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1>Dashboard</h1>
+          <p class="muted" id="greeting">Welcome back</p>
+        </div>
+        <div class="user">
+          <img id="avatar" alt="" />
+          <div>
+            <b id="userName">ANUUU-23</b>
+            <span class="muted small">Owner</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Stats -->
+      <section class="stats" id="overview">
+        <div class="stat">
+          <span class="stat-icon">📄</span>
+          <span class="stat-label">CV source</span>
+          <span class="stat-value" id="statSource">–</span>
+        </div>
+        <div class="stat">
+          <span class="stat-icon">🗓️</span>
+          <span class="stat-label">CV last updated</span>
+          <span class="stat-value" id="statUpdated">–</span>
+        </div>
+        <div class="stat">
+          <span class="stat-icon">🚀</span>
+          <span class="stat-label">Last change published</span>
+          <span class="stat-value" id="statDeploy">–</span>
+        </div>
+        <div class="stat">
+          <span class="stat-icon">🔒</span>
+          <span class="stat-label">Repository</span>
+          <span class="stat-value" id="statRepo">–</span>
+        </div>
+      </section>
+
+      <div class="grid">
+        <!-- CV management -->
+        <section class="card" id="cv">
+          <div class="card-head">
+            <div>
+              <h2>CV / Resume</h2>
+              <p class="muted small">What visitors get when they click <b>Download CV</b>.</p>
+            </div>
+            <span class="pill" id="cvPill">–</span>
+          </div>
+
+          <div class="cv-preview">
+            <div class="cv-icon">PDF</div>
+            <div class="cv-info">
+              <b id="cvName">Anusree-Anirudhan-CV.pdf</b>
+              <a id="cvLink" class="mono small break" href="#" target="_blank" rel="noopener">–</a>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button class="btn btn-primary" id="changeCvBtn">⟳ Change CV</button>
+            <a class="btn btn-ghost" id="testCvBtn" href="#" target="_blank" rel="noopener">⬇ Test download</a>
+            <button class="btn btn-ghost danger" id="resetCvBtn">Use bundled PDF</button>
+          </div>
+        </section>
+
+        <!-- Activity -->
+        <section class="card" id="activity">
+          <div class="card-head">
+            <div>
+              <h2>Recent activity</h2>
+              <p class="muted small">Latest changes to your site</p>
+            </div>
+            <button class="btn btn-ghost sm" id="refreshBtn">↻ Refresh</button>
+          </div>
+          <ul class="activity" id="activityList"><li class="muted">Loading…</li></ul>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- ===================== CHANGE CV MODAL ===================== -->
+  <div class="modal hidden" id="cvModal" role="dialog" aria-modal="true" aria-labelledby="cvModalTitle">
+    <div class="modal-card">
+      <button class="modal-close" id="modalClose" aria-label="Close">✕</button>
+      <h2 id="cvModalTitle">Change CV</h2>
+      <p class="muted">Paste the Google Drive share link of your new CV.</p>
+
+      <label for="driveInput">Google Drive link</label>
+      <input type="url" id="driveInput" placeholder="https://drive.google.com/file/d/…/view?usp=sharing" spellcheck="false" />
+      <p class="hint" id="driveHint"></p>
+
+      <div class="notice">
+        <b>Before you save:</b> in Google Drive, open <i>Share</i> → <i>General access</i> and set it to
+        <b>Anyone with the link · Viewer</b>. Otherwise visitors will get a sign-in page instead of your CV.
+      </div>
+
+      <div class="actions end">
+        <a class="btn btn-ghost disabled" id="driveTest" href="#" target="_blank" rel="noopener">Test link</a>
+        <button class="btn btn-primary" id="driveSave" disabled>Save &amp; publish</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="admin.js"></script>
+</body>
+</html>

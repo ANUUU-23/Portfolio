@@ -7,6 +7,31 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // ===================== Year =====================
 $("#year").textContent = new Date().getFullYear();
 
+// ===================== Admin entry: double-click the logo =====================
+$("#logo").addEventListener("dblclick", (e) => {
+  e.preventDefault();
+  window.open("admin.html", "_blank");
+});
+
+// ===================== CV link from config.json (managed in admin panel) =====================
+const isAllowedCvUrl = (u) =>
+  typeof u === "string" &&
+  (/^assets\/[\w.-]+\.pdf$/.test(u) ||
+    /^https:\/\/(drive\.google\.com|docs\.google\.com|drive\.usercontent\.google\.com)\//.test(u));
+
+fetch("config.json", { cache: "no-store" })
+  .then((r) => (r.ok ? r.json() : null))
+  .then((cfg) => {
+    const url = cfg && cfg.cv && cfg.cv.url;
+    if (!isAllowedCvUrl(url)) return;
+    const btn = $("#cvBtn");
+    btn.href = url;
+    // Google Drive sends the file as an attachment, so the browser downloads it
+    // straight away without leaving the page.
+    if (url.startsWith("https://")) btn.removeAttribute("download");
+  })
+  .catch(() => {}); // keep the bundled PDF if config can't be loaded
+
 // ===================== Nav: scroll state, mobile menu, active link =====================
 const nav = $("#nav");
 const toggle = $("#navToggle");

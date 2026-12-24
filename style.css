@@ -68,7 +68,7 @@ img, svg { display: block; }
   border-bottom-color: var(--border);
 }
 .nav-inner { display: flex; align-items: center; justify-content: space-between; height: 70px; }
-.logo { font-family: var(--mono); font-weight: 700; font-size: 1.1rem; }
+.logo { font-family: var(--mono); font-weight: 700; font-size: 1.1rem; user-select: none; }
 .logo-bracket { color: var(--muted); }
 .logo-dot { color: var(--green); }
 .nav-links { display: flex; gap: 1.8rem; align-items: center; }
